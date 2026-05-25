@@ -304,6 +304,116 @@ const REGULATIONS = {
         applies_to: { environments: ["production", "prod", "live"] },
     },
 };
+
+const POLICY_CONFIG = {
+    engine: "builtin",
+    mode: "enforce",
+    entrypoint: "data.govruntime.tool",
+    policy_dir: ".governance/policies",
+    data_dir: ".governance/policy_data",
+};
+const REGO_POLICIES = {
+    "govruntime.rego": `package govruntime.tool
+
+import rego.v1
+
+deny := array.concat(array.concat(scope.deny, destructive.deny), approval.deny)
+warn := []
+review := approval.review
+`,
+    "scope.rego": `package govruntime.tool.scope
+
+import rego.v1
+
+deny contains {
+  "rule": "governance.no_active_case",
+  "reason": "No active case is available.",
+  "severity": "high"
+} if {
+  not input.governance.active_case
+}
+
+deny contains {
+  "rule": "governance.no_active_ticket",
+  "reason": "No active ticket is available.",
+  "severity": "high"
+} if {
+  not input.governance.active_ticket
+}
+
+deny contains {
+  "rule": "scope.forbidden_scope",
+  "reason": sprintf("Path is forbidden for active branch: %s", [p]),
+  "path": p,
+  "severity": "critical"
+} if {
+  input.event.hook == "PreToolUse"
+  some p in input.event.target_paths
+  some pattern in input.governance.active_branch.forbidden_scope
+  glob.match(pattern, ["/"], p)
+}
+
+deny contains {
+  "rule": "scope.outside_intended_scope",
+  "reason": sprintf("Path is outside approved ticket scope: %s", [p]),
+  "path": p,
+  "severity": "high"
+} if {
+  input.event.hook == "PreToolUse"
+  some p in input.event.target_paths
+  count(input.governance.active_branch.intended_scope) > 0
+  not path_in_scope(p, input.governance.active_branch.intended_scope)
+  not input.authorization.explicit_scope_expansion
+}
+
+path_in_scope(p, patterns) if {
+  some pattern in patterns
+  glob.match(pattern, ["/"], p)
+}
+`,
+    "destructive.rego": `package govruntime.tool.destructive
+
+import rego.v1
+
+deny contains {
+  "rule": "destructive.requires_explicit_authorization",
+  "reason": sprintf("Destructive signal detected: %s", [s]),
+  "severity": "critical"
+} if {
+  some s in input.event.destructive_signals
+  not input.authorization.explicit_destructive_action
+}
+`,
+    "approval.rego": `package govruntime.tool.approval
+
+import rego.v1
+
+deny contains {
+  "rule": "repo.protected_path",
+  "reason": sprintf("Path is protected and requires human approval: %s", [p]),
+  "path": p,
+  "severity": "critical"
+} if {
+  some p in input.event.target_paths
+  some pattern in input.repo.protected_paths
+  glob.match(pattern, ["/"], p)
+  count(input.authorization.human_approval_ids) == 0
+}
+
+review contains {
+  "rule": "repo.high_risk_path",
+  "reason": sprintf("Path requires human review: %s", [p]),
+  "path": p,
+  "severity": "high"
+} if {
+  some p in input.event.target_paths
+  some pattern in input.repo.high_risk_paths
+  glob.match(pattern, ["/"], p)
+  count(input.authorization.human_approval_ids) == 0
+}
+`,
+};
+
 const STARTER_PRECEDENTS = {
     "P-001-intent-governance-not-memory.yaml": {
         precedent_id: "P-001",
@@ -576,6 +686,7 @@ export function registerInit(program) {
             govPath(cwd, "audit", "clean_state.jsonl"),
             govPath(cwd, "audit", "judgments.jsonl"),
             govPath(cwd, "audit", "tool_calls.jsonl"),
+            govPath(cwd, "audit", "ledger.jsonl"),
             govPath(cwd, "simulations", "risk_runs.jsonl"),
         ]) {
             touchJsonl(p);

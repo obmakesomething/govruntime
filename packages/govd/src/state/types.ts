@@ -9,6 +9,8 @@ export type EvidenceId = string;
 export type CaseId = string;
 export type TicketId = string;
 export type PrecedentId = string;
+export type DecisionId = string;
+export type InvariantId = string;
 export type ConflictId = string;
 export type JudgmentId = string;
 export type DocketEventId = string;
@@ -56,6 +58,45 @@ export interface Precedent {
     created_at: ISODateString;
     overruled_at?: ISODateString;
     overruled_by?: PrecedentId;
+}
+export type DecisionStatus = "active" | "superseded" | "reversed" | "draft";
+export interface ArchitectureDecision {
+    decision_id: DecisionId;
+    status: DecisionStatus;
+    title: string;
+    statement: string;
+    scope: string[];
+    evidence: EvidenceId[];
+    case_id?: CaseId;
+    ticket_id?: TicketId;
+    creates_precedent?: PrecedentId;
+    creates_invariant?: InvariantId;
+    rationale: string[];
+    created_at: ISODateString;
+    superseded_by?: DecisionId;
+}
+export type InvariantStatus = "active" | "paused" | "superseded" | "draft";
+export interface InvariantBlockedPattern {
+    path?: string;
+    pattern: string;
+    reason?: string;
+}
+export interface ArchitectureInvariant {
+    invariant_id: InvariantId;
+    status: InvariantStatus;
+    name: string;
+    title: string;
+    decision_id?: DecisionId;
+    case_id?: CaseId;
+    ticket_id?: TicketId;
+    scope: string[];
+    rule: string[];
+    blocked_patterns: Array<string | InvariantBlockedPattern>;
+    required_checks: string[];
+    required_ticket_acceptance_criteria: string[];
+    override_requires: string[];
+    linked_tickets: TicketId[];
+    created_at: ISODateString;
 }
 export type CaseStatus = "DRAFT" | "OPEN" | "UNDER_REVIEW" | "UNDER_JUDGMENT" | "JUDGED" | "ENFORCING" | "CLOSED" | "STAYED" | "APPEALED" | "REOPENED" | "SUPERSEDED";
 export interface CaseJudgment {
@@ -124,7 +165,7 @@ export interface Ticket {
     updated_at: ISODateString;
     closed_at?: ISODateString;
 }
-export type DocketEventType = "case_opened" | "case_reframed" | "issue_framed" | "evidence_admitted" | "ticket_issued" | "ticket_reissued" | "ticket_split" | "ticket_merged" | "ticket_superseded" | "ticket_paused" | "ticket_resumed" | "workstream_deepened" | "workstream_deferred" | "branch_created" | "branch_abandoned" | "branch_merged" | "worktree_created" | "worktree_removed" | "conflict_detected" | "conflict_resolved" | "judgment_rendered" | "precedent_created" | "appeal_requested" | "human_review_required" | "execution_blocked" | "execution_allowed" | "simulation_run" | "session_started" | "session_ended";
+export type DocketEventType = "case_opened" | "case_reframed" | "issue_framed" | "evidence_admitted" | "decision_recorded" | "invariant_created" | "pack_installed" | "linear_packet_created" | "ticket_issued" | "ticket_reissued" | "ticket_split" | "ticket_merged" | "ticket_superseded" | "ticket_paused" | "ticket_resumed" | "workstream_deepened" | "workstream_deferred" | "branch_created" | "branch_abandoned" | "branch_merged" | "worktree_created" | "worktree_removed" | "conflict_detected" | "conflict_resolved" | "judgment_rendered" | "precedent_created" | "appeal_requested" | "human_review_required" | "execution_blocked" | "execution_allowed" | "simulation_run" | "session_started" | "session_ended";
 export interface DocketDecision {
     type: string;
     rationale: string;
@@ -273,6 +314,8 @@ export interface GovernanceState {
     cases: Case[];
     tickets: Ticket[];
     precedents: Precedent[];
+    decisions: ArchitectureDecision[];
+    invariants: ArchitectureInvariant[];
     branch_ledger: BranchLedger;
     active_case: Case | null;
     active_ticket: Ticket | null;

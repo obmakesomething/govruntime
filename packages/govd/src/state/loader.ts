@@ -18,6 +18,8 @@ import type {
   DocketEvent,
   Evidence,
   BranchEntry,
+  ArchitectureDecision,
+  ArchitectureInvariant,
   RuntimeConfig,
   RuntimeEnforcementMode,
   RuntimeProductMode,
@@ -216,6 +218,8 @@ export function loadState(cwd: string): GovernanceState {
 
   const cases = readAllYamlFiles<Case>(govPath(cwd, "cases"));
   const tickets = readAllYamlFiles<Ticket>(govPath(cwd, "tickets"));
+  const decisions = readAllYamlFiles<ArchitectureDecision>(govPath(cwd, "decisions"));
+  const invariants = readAllYamlFiles<ArchitectureInvariant>(govPath(cwd, "invariants"));
   const activePrecedents = readAllYamlFiles<Precedent>(
     govPath(cwd, "precedents", "active")
   );
@@ -244,6 +248,8 @@ export function loadState(cwd: string): GovernanceState {
     cases,
     tickets,
     precedents,
+    decisions,
+    invariants,
     branch_ledger: branchLedger,
     active_case: activeCase,
     active_ticket: activeTicket,

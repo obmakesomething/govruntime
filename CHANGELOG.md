@@ -2,6 +2,24 @@
 
 All notable changes to GovRuntime are documented here.
 
+## [0.1.2-alpha.0] - 2026-05-25
+
+### Added
+
+- Added executable architecture decisions and invariants as first-class governance records.
+- Added `govctl decision record|list`.
+- Added `govctl invariant create|list|explain|check`.
+- Added built-in governance packs for long-term architecture correctness, sectioned generation, report stage ledgers, Linear standing authorization, and Chrome profile routing.
+- Added `govctl pack list|install`.
+- Added `govctl linear packet` to generate Linear-ready acceptance criteria and proof-of-work packets from active governance state.
+- Added active decisions and invariants to the Procedural Context Pack.
+- Added goal/governance/Linear integration documentation.
+
+### Changed
+
+- Updated README quick-start guidance with the executable architecture decision flow.
+- Extended repo-local `.governance/` bootstrap directories for decisions, invariants, exceptions, Linear packets, and governance skills.
+
 ## [0.1.1-alpha.0] - 2026-05-25
 
 ### Added

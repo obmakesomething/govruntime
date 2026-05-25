@@ -6,8 +6,8 @@ Give Codex, Claude Code, Cursor, and future coding agents a shared runtime for s
 
 > Git tracks the diff. GovRuntime tracks the mandate.
 
-Status: `0.1.1-alpha.0`  
-Release channel: `alpha-0.1.1`  
+Status: `0.1.2-alpha.0`  
+Release channel: `alpha-0.1.2`  
 License: Apache-2.0
 
 ## Why this exists
@@ -101,11 +101,76 @@ pnpm install
 pnpm build
 pnpm govctl init
 govctl mode show
+govctl audit head
+govctl audit verify
+govctl audit checkpoint
 govctl hook auto codex
 govctl hook auto claude
 ```
 
 `govctl init` wires Claude and Codex hooks to `govctl hook auto`, so products can switch adapters without changing the core governance engine.
+
+## Executable Architecture Decisions
+
+GovRuntime can promote important user decisions from chat memory into executable repo-local governance state:
+
+```text
+user statement -> evidence -> decision -> invariant or precedent -> ticket acceptance criteria -> Linear packet -> context pack / hook check
+```
+
+Useful commands:
+
+```bash
+govctl evidence admit --quote "Reports must be generated section-by-section and assembled deterministically."
+govctl decision record --title "Sectioned report generation boundary" --scope "src/lib/reporting/**"
+govctl invariant create --name no-full-report-repair-in-sectioned-flow --decision DEC-...
+govctl pack install sectioned-generation
+govctl invariant check
+govctl linear packet --issue OB-1833
+```
+
+Built-in packs include:
+
+- `long-term-architecture-correctness`
+- `sectioned-generation`
+- `report-quality-stage-ledger`
+- `linear-ops-standing-authorization`
+- `chrome-profile-routing`
+
+These packs are intentionally repo-local. The source of truth remains `.governance/`; skills and Markdown files are operator guidance, not authority.
+
+## Policy Configuration
+
+Builtin policy:
+
+```yaml
+engine: builtin
+mode: enforce
+```
+
+OPA policy:
+
+```yaml
+engine: opa
+entrypoint: data.govruntime.tool
+mode: enforce
+policy_dir: .governance/policies
+data_dir: .governance/policy_data
+```
+
+Expected behavior:
+
+- approved path: allow
+- forbidden path: block
+- outside intended scope: block unless explicit approval exists
+- destructive command: block unless explicit authorization exists
+- high-risk path: require human review, which blocks in enforce-mode hooks that do not represent review separately
+
+## Audit Ledger
+
+GovRuntime writes a local tamper-evident audit ledger at `.governance/audit/ledger.jsonl`.
+
+This is not immutable storage. A malicious actor with filesystem access can delete or regenerate local logs. Stronger assurance requires signed checkpoints and external anchoring.
 
 ## Alpha Scope
 

@@ -14,6 +14,11 @@ import { registerBranch } from "./commands/branch.js";
 import { registerCase } from "./commands/case.js";
 import { registerHook } from "./commands/hook.js";
 import { registerMode } from "./commands/mode.js";
+import { registerAudit } from "./commands/audit.js";
+import { registerDecision } from "./commands/decision.js";
+import { registerInvariant } from "./commands/invariant.js";
+import { registerPack } from "./commands/pack.js";
+import { registerLinear } from "./commands/linear.js";
 
 const program = new Command();
 
@@ -32,6 +37,11 @@ registerBranch(program);
 registerCase(program);
 registerHook(program);
 registerMode(program);
+registerAudit(program);
+registerDecision(program);
+registerInvariant(program);
+registerPack(program);
+registerLinear(program);
 
 program.parseAsync(process.argv).catch((err: unknown) => {
   console.error("govctl error:", err);

@@ -6,6 +6,19 @@ export { loadState, readYamlFile, readJsonlFile, readAllYamlFiles, govPath } fro
 export * from "./state/types.js";
 export * from "./state/ids.js";
 export * from "./state/writer.js";
+
+// Audit Ledger
+export * from "./audit/canonical.js";
+export * from "./audit/types.js";
+export * from "./audit/ledger.js";
+export * from "./audit/anchor.js";
+// Policy
+export * from "./policy/types.js";
+export * from "./policy/input.js";
+export * from "./policy/normalize.js";
+export * from "./policy/builtin.js";
+export * from "./policy/opa.js";
+export * from "./policy/engine.js";
 // Evidence
 export { admitEvidence, admitUserStatement, admitToolOutput, evidenceTier } from "./evidence/registry.js";
 // Docket
@@ -25,6 +38,9 @@ export type { PathLiteralFinding, PathLiteralSeverity } from "./validation/path_
 export { renderContextPack, syncAgentRules } from "./context/pack_renderer.js";
 // Ticket
 export { issueTicket, reissueTicket, pauseTicket, resumeTicket, updateTicketStatus } from "./ticket/engine.js";
+// Decisions and Invariants
+export { recordDecision, createInvariant, findActiveInvariants, checkInvariants } from "./decision/engine.js";
+export type { RecordDecisionInput, CreateInvariantInput, InvariantFinding } from "./decision/engine.js";
 // Branch Ledger
 export { createBranchEntry, updateBranchStatus, findActiveBranchForTicket, listBranches, buildBranchName, buildWorktreePath, } from "./branch/ledger.js";
 // Handlers
