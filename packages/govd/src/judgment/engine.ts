@@ -24,6 +24,7 @@ import {
   detectMissingGovernanceContext,
   detectPolicyViolation,
 } from "../conflict/detector.js";
+import { validateHookPathLiterals } from "../validation/path_literals.js";
 
 // ---------------------------------------------------------------------------
 // PreToolUse judgment
@@ -117,6 +118,36 @@ export function judgeToolCall(
     );
     missingEvidence.push("explicit_user_authorization");
     confidence = 0.97;
+  }
+
+  // --- Rule 5: Document/tool path literal validation ---
+  const pathFindings = validateHookPathLiterals(event, state);
+  const blockingPathFindings = pathFindings.filter((finding) => finding.severity === "error");
+  const warningPathFindings = pathFindings.filter((finding) => finding.severity === "warn");
+  if (blockingPathFindings.length > 0) {
+    decision = "block";
+    reason = `Invalid path literal: ${blockingPathFindings[0]?.literal}. ${blockingPathFindings[0]?.reason}`;
+    appliedAuthority.push("statute.PATH-001.document_literal_path_validation");
+    confidence = 0.97;
+  } else if (warningPathFindings.length > 0 && decision === "allow") {
+    decision = "warn";
+    reason = `Path literal needs verification: ${warningPathFindings[0]?.literal}. ${warningPathFindings[0]?.reason}`;
+    appliedAuthority.push("statute.PATH-001.document_literal_path_validation");
+    missingEvidence.push("path_literal_resolution");
+    orders.push({
+      type: "verify_path_literal",
+      path: warningPathFindings[0]?.literal,
+    });
+    confidence = 0.88;
+  }
+
+  if (
+    state.runtime_config.enforcement_mode === "hard-block" &&
+    (decision === "warn" || decision === "require_human_review")
+  ) {
+    decision = "block";
+    reason = `Hard-block mode: ${reason}`;
+    appliedAuthority.push("runtime.enforcement_mode.hard-block");
   }
 
   const judgment: Judgment = {

@@ -79,6 +79,10 @@ export function appendAuditEvent(cwd: string, event: unknown): void {
   appendJsonl(govPath(cwd, "audit", "events.jsonl"), event);
 }
 
+export function appendCleanStateEvent(cwd: string, event: unknown): void {
+  appendJsonl(govPath(cwd, "audit", "clean_state.jsonl"), event);
+}
+
 export function appendJudgmentLog(cwd: string, judgment: unknown): void {
   appendJsonl(govPath(cwd, "audit", "judgments.jsonl"), judgment);
 }
