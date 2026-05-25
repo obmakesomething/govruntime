@@ -1,8 +1,10 @@
 # GovRuntime
 
-Execution governance for coding agents.
+The open-source control plane for AI coding-agent governance.
 
-GovRuntime gives AI coding agents a product-ready control plane: a core runtime (`govd`), a CLI and hook adapter layer (`govctl`), and a read-only MCP surface for products that want to inspect governance state.
+Give Codex, Claude Code, Cursor, and future coding agents a shared runtime for scope control, evidence tracking, policy checks, and clean exits.
+
+> Git tracks the diff. GovRuntime tracks the mandate.
 
 Status: `0.1.1-alpha.0`  
 Release channel: `alpha-0.1.1`  
@@ -10,13 +12,30 @@ License: Apache-2.0
 
 ## Why this exists
 
-AI coding agents are getting powerful enough to need procedural control, not just better prompts. GovRuntime treats coding-agent execution like a lightweight legal/governance system:
+AI coding agents are powerful, but "the agent said it was done" is not a governance model.
 
-- every task should have scope
-- every risky action should have evidence
-- every stop should have an exit check
-- every platform should route through the same policy runtime
-- warnings should be advisory in development and blockable in production
+GovRuntime answers the procedural questions that appear when agents start changing real repositories:
+
+- What task is active?
+- Which files are in scope?
+- What evidence supports this change?
+- Should this action warn or block?
+- Is the repo clean enough to stop?
+
+GovRuntime treats coding-agent execution as a lightweight governance system. It records scope, evidence, policy decisions, lifecycle posture, and exit checks in a local `.governance/` state directory.
+
+## Not an agent framework
+
+GovRuntime does not replace Codex, Claude Code, Cursor, OpenHands, LangChain, CrewAI, Mastra, or your own agent stack.
+
+It sits beside them as a governance layer.
+
+```text
+Agent framework: does the work.
+GovRuntime: governs how the work is authorized, scoped, checked, and recorded.
+```
+
+CI checks what changed. GovRuntime governs how the change happened.
 
 ## Packages
 
@@ -118,6 +137,16 @@ pnpm test
 ```
 
 Tests use Node's built-in test runner against built package output, so run `pnpm build` before package-level tests.
+
+## Positioning
+
+GovRuntime is best understood as:
+
+```text
+AI Agent Governance / Developer Tooling / Runtime Control Plane
+```
+
+It is adjacent to CI, policy-as-code, MCP, and agent observability, but its core identity is execution governance for coding agents.
 
 ## License
 

@@ -1,7 +1,7 @@
 {
   "name": "@govruntime/govd",
   "version": "0.1.1-alpha.0",
-  "description": "AI Legal Governance Runtime Daemon \u2014 core governance logic",
+  "description": "Core governance engine for AI coding-agent execution.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -25,5 +25,36 @@
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^20.0.0",
     "typescript": "^5.4.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/obmakesomething/govruntime.git"
+  },
+  "homepage": "https://github.com/obmakesomething/govruntime#readme",
+  "bugs": {
+    "url": "https://github.com/obmakesomething/govruntime/issues"
+  },
+  "keywords": [
+    "ai-agents",
+    "coding-agents",
+    "agent-governance",
+    "ai-governance",
+    "developer-tools",
+    "control-plane",
+    "runtime",
+    "policy-as-code",
+    "audit-log",
+    "codex",
+    "claude-code",
+    "cursor",
+    "mcp"
+  ],
+  "files": [
+    "dist",
+    "README.md",
+    "package.json"
+  ],
+  "publishConfig": {
+    "access": "public"
   }
 }
