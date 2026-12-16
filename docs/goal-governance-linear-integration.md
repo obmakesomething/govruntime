@@ -48,9 +48,9 @@ govctl pack install linear-ops-standing-authorization
 govctl linear packet --issue OB-1833
 ```
 
-## Pipeline3 Case To Carry Forward
+## Case Pattern To Carry Forward
 
-The first high-value pack is `sectioned-generation`.
+Choose packs that match the current case's real boundary. For sectioned generation or report workflows, `sectioned-generation` is a useful starting point.
 
 It captures this invariant:
 
@@ -62,27 +62,25 @@ Telemetry must record concrete section_id.
 section_id=all repair is a release-blocking regression unless explicitly reauthorized.
 ```
 
-This turns the user's architecture decision into executable governance rather than chat memory.
+The goal is to turn an architecture decision into executable governance rather than chat memory.
 
-## Adjacent Thread Handoff
+## Adjacent Thread Handoff Template
 
-Use this packet in the main pipeline3 thread:
+Use this shape when handing a governed case to another thread:
 
 ```md
 Goal:
-- Continue pipeline3 report quality stabilization under GovRuntime governance.
+- Continue <case goal> under GovRuntime governance.
 
 Governance:
-- Install or mirror `sectioned-generation`, `report-quality-stage-ledger`, and `linear-ops-standing-authorization` packs.
-- Record the sectioned generation decision as evidence, decision, invariant, and Linear acceptance criteria.
+- Install or mirror the packs that match the case boundary.
+- Record the governing decision as evidence, decision, invariant, and acceptance criteria.
 
 Linear:
-- OB-1833 should bind to `INV-REPORT-SECTIONED-001`.
-- Linear packet should include section-only repair acceptance criteria and proof-of-work.
+- Bind the issue to the relevant invariant.
+- Include proof-of-work and non-claims.
 
 Next action:
-- Finish the Basic section allocation patch.
-- Remove full-report Basic repair fallback.
-- Update tests to assert section-only repair.
-- Run live provider reruns from the operator-auth shell.
+- Run the next smallest validation step.
+- Record derived issues in the parking lot rather than expanding scope.
 ```

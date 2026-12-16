@@ -19,13 +19,15 @@ import { registerDecision } from "./commands/decision.js";
 import { registerInvariant } from "./commands/invariant.js";
 import { registerPack } from "./commands/pack.js";
 import { registerLinear } from "./commands/linear.js";
+import { registerDoctor } from "./commands/doctor.js";
 
 const program = new Command();
+const VERSION = "0.1.4-alpha";
 
 program
   .name("govctl")
   .description("AI Legal Governance Runtime — governance control CLI")
-  .version("0.1.2-alpha");
+  .version(VERSION);
 
 registerInit(program);
 registerStatus(program);
@@ -42,8 +44,14 @@ registerDecision(program);
 registerInvariant(program);
 registerPack(program);
 registerLinear(program);
+registerDoctor(program);
 
-program.parseAsync(process.argv).catch((err: unknown) => {
+program.parseAsync(normalizeScriptArgs(process.argv)).catch((err: unknown) => {
   console.error("govctl error:", err);
   process.exit(1);
 });
+
+function normalizeScriptArgs(argv: string[]): string[] {
+  if (argv[2] !== "--") return argv;
+  return [argv[0], argv[1], ...argv.slice(3)];
+}

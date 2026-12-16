@@ -6,9 +6,9 @@ Give Codex, Claude Code, Cursor, and future coding agents a shared runtime for s
 
 > Git tracks the diff. GovRuntime tracks the mandate.
 
-Status: `0.1.2-alpha`
+Status: `0.1.4-alpha`
 
-Release channel: `alpha-0.1.2`
+Release channel: `alpha-0.1.4`
 
 License: Apache-2.0
 
@@ -25,6 +25,8 @@ GovRuntime answers the procedural questions that appear when agents start changi
 - Is the repo clean enough to stop?
 
 GovRuntime treats coding-agent execution as a lightweight governance system. It records scope, evidence, policy decisions, lifecycle posture, and exit checks in a local `.governance/` state directory.
+
+GovRuntime also reads older pre-alpha JSON `.governance` folders so existing worktrees can still report active case, ticket, and branch posture during migration to the current YAML-backed layout.
 
 ## Not an agent framework
 
@@ -103,14 +105,20 @@ pnpm install
 pnpm build
 pnpm govctl init
 govctl mode show
+govctl status --debug-state
+govctl doctor check --json
+govctl doctor fix --plan --json
 govctl audit head
 govctl audit verify
+govctl audit repair --plan --json
 govctl audit checkpoint
 govctl hook auto codex
 govctl hook auto claude
 ```
 
 `govctl init` wires Claude and Codex hooks to `govctl hook auto`, so products can switch adapters without changing the core governance engine.
+
+Use the doctor commands when a CLI appears to "not run" because local state, stale `dist/`, legacy JSON governance files, PATH, or the audit ledger may be the real failing layer. Doctor repair commands are plan-only in `alpha-0.1.4`; they do not modify files.
 
 ## Long-Running Work Governance
 
@@ -134,15 +142,16 @@ append-only events
 Useful commands:
 
 ```bash
-pnpm gov -- init --case pipeline3
-pnpm gov -- record-event --case pipeline3 --type validator_result --message "validator passed" --evidence validator#sha256:...
-pnpm gov -- record-run --case pipeline3 --run run-001 --manifest run-manifest.json
-pnpm gov -- record-stage --case pipeline3 --run run-001 --section intro --stage provider_raw_output --input prompt.md --output raw.md
-pnpm gov -- finalize-run --case pipeline3 --run run-001 --artifact-hash <sha256>
-pnpm gov -- check --case pipeline3 --before-tool review-submit --payload payload.json
-pnpm gov -- close-gate --case pipeline3 --gate release_approval --approval approval.json
-pnpm gov -- context-pack --case pipeline3
-pnpm gov -- sync-linear --case pipeline3
+pnpm gov init --case release-readiness
+pnpm gov record-event --case release-readiness --type validator_result --message "validator passed" --evidence validator#sha256:...
+pnpm gov record-run --case release-readiness --run run-001 --manifest run-manifest.json
+pnpm gov record-stage --case release-readiness --run run-001 --section intro --stage provider_raw_output --input prompt.md --output raw.md
+pnpm gov finalize-run --case release-readiness --run run-001 --artifact-hash <sha256>
+pnpm gov check --case release-readiness --before-tool review-submit --payload payload.json
+pnpm gov close-gate --case release-readiness --gate release_approval --approval approval.json
+pnpm gov context-pack --case release-readiness
+pnpm gov artifact-audit --case release-readiness
+pnpm gov sync-linear --case release-readiness
 ```
 
 `gov` creates generated files that should not be edited manually:
@@ -156,7 +165,9 @@ It also keeps append-only evidence streams:
 - `events.jsonl`
 - `runs/<run_id>/stage_ledger.jsonl`
 
-Current hard blocks include full-report repair, GPT Pro review without fresh profile evidence, human-gated release/deploy/payment/credential actions, stale artifact review packets, deterministic Korean prose replacement, and unsupported release-ready or acceptance claims.
+Run sidecars such as `artifacts.json`, `validator_results.json`, and `review_packet.json` are folded into generated state so review and freshness checks can consume them. Use `gov artifact-audit --case <case_id>` to inspect which artifacts exist, who produced them, and which commands consume them.
+
+Current hard blocks include full-report repair, GPT Pro review without fresh profile evidence, human-gated release/deploy/payment/credential actions, stale artifact review packets, deterministic Korean prose replacement, and unsupported release-ready or acceptance claims. Profile checks default to `operator@example.com`; set `GOVRUNTIME_PROFILE_EMAIL` for a real operator profile.
 
 Machine gates and required stage coverage are configurable in `gates.yaml`. Human gates require signed `L5` approval artifacts.
 
@@ -224,7 +235,7 @@ This is not immutable storage. A malicious actor with filesystem access can dele
 
 ## Alpha Scope
 
-`alpha-0.1.2` is intended for local experimentation, product-integration feedback, and case-scoped long-running work governance. It is not yet a stable hosted enforcement layer.
+`alpha-0.1.4` is intended for local experimentation, product-integration feedback, and case-scoped long-running work governance. It is not yet a stable hosted enforcement layer.
 
 Included:
 
@@ -237,6 +248,7 @@ Included:
 - case-scoped `gov` CLI for long-running work
 - generated context packs and Linear packets from append-only case evidence
 - stage ledger tracing, configurable stage coverage, configurable machine gates, and signed human gate closure
+- artifact usage audit for case and run outputs
 - read-only MCP posture tools
 
 Not yet stable:

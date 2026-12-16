@@ -32,16 +32,19 @@ The local ledger is tamper-evident, not tamper-proof.
 
 A malicious actor with filesystem access can delete, truncate, or regenerate local logs. GovRuntime can detect many accidental or unsophisticated modifications when `govctl audit verify` is run, but local files alone are not enterprise-grade integrity.
 
-Stronger assurance requires signed checkpoints and external anchoring. GovRuntime includes extension points for anchoring providers, but `alpha-0.1.2` does not fake signatures or claim immutable storage.
+Stronger assurance requires signed checkpoints and external anchoring. GovRuntime includes extension points for anchoring providers, but `alpha-0.1.4` does not fake signatures or claim immutable storage.
 
 ## Commands
 
 ```bash
 govctl audit head
 govctl audit verify
+govctl audit repair --plan --json
 govctl audit inspect --seq 1
 govctl audit checkpoint
 ```
+
+`govctl audit repair --plan` does not modify files. It converts the first verification failure into a repair plan with required backups and the proposed strategy, such as re-chaining a sequence/hash suffix or escalating payload-hash mismatches to manual review.
 
 `govctl audit checkpoint` writes:
 
@@ -69,3 +72,5 @@ Common causes:
 - line deleted: sequence or head mismatch
 - line reordered: sequence or previous-hash mismatch
 - head edited: head sequence/hash mismatch
+
+When verification fails, run `govctl audit repair --plan --json` before making any changes. Repair apply is intentionally not enabled in `alpha-0.1.4`.

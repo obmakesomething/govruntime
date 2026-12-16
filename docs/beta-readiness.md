@@ -1,6 +1,6 @@
 # GovRuntime Beta Readiness Checklist
 
-This document tracks the work needed before promoting GovRuntime beyond `alpha-0.1.2`.
+This document tracks the work needed before promoting GovRuntime beyond `alpha-0.1.4`.
 
 ## Completed in the alpha-0.1.1 prep pass
 
@@ -16,6 +16,14 @@ This document tracks the work needed before promoting GovRuntime beyond `alpha-0
 - Added stage ledger recording, tracing, configurable stage coverage, and configurable machine gate rules.
 - Added signed `L5` approval artifact requirements for human gate closure.
 - Added smoke coverage for the new case runtime and gate behavior.
+
+## Completed in the alpha-0.1.4 pass
+
+- Fixed package-runner `--` forwarding for `gov` and `govctl`.
+- Made package-level tests build required `dist/` output before importing it.
+- Removed old public example fixtures and demo docs.
+- Replaced historical case/profile defaults with generic release-readiness fixtures.
+- Restored active-state loading for older JSON `.governance` folders found in Pipeline3 worktrees.
 
 ## Remaining beta gates
 

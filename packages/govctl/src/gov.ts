@@ -49,14 +49,15 @@ type GeneratedState = {
 
 const GOVERNANCE_DIR = ".governance";
 const GENERATED_BANNER = "GENERATED FILE - do not edit manually. Regenerate with `gov generate-state --case <case_id>`.";
-const DEFAULT_PROFILE_EMAIL = "shareoblee001@gmail.com";
+const VERSION = "0.1.4-alpha";
+const DEFAULT_PROFILE_EMAIL = process.env.GOVRUNTIME_PROFILE_EMAIL ?? "operator@example.com";
 
 const program = new Command();
 
 program
   .name("gov")
   .description("Minimal GovRuntime case control plane")
-  .version("0.1.2-alpha");
+  .version(VERSION);
 
 program
   .command("init")
@@ -280,6 +281,23 @@ program
   });
 
 program
+  .command("artifact-audit")
+  .description("Inspect case artifacts and how GovRuntime consumes them")
+  .requiredOption("--case <case-id>", "Governance case ID")
+  .option("--cwd <path>", "Working directory", process.cwd())
+  .option("--json", "Print machine-readable JSON")
+  .action((opts: { case: string; cwd: string; json?: boolean }) => {
+    const cwd = path.resolve(opts.cwd);
+    const state = ensureFreshState(cwd, opts.case);
+    const audit = auditCaseArtifacts(cwd, opts.case, state);
+    if (opts.json) {
+      console.log(JSON.stringify(audit, null, 2));
+      return;
+    }
+    printArtifactAudit(audit);
+  });
+
+program
   .command("sync-linear")
   .description("Generate the Linear projection packet")
   .requiredOption("--case <case-id>", "Governance case ID")
@@ -290,10 +308,15 @@ program
     console.log(`Generated Linear packet for ${state.case_id}: ${path.relative(cwd, casePath(cwd, opts.case, "linear_packet.generated.md"))}`);
   });
 
-program.parseAsync(process.argv).catch((err: unknown) => {
+program.parseAsync(normalizeScriptArgs(process.argv)).catch((err: unknown) => {
   console.error("gov error:", err);
   process.exit(1);
 });
+
+function normalizeScriptArgs(argv: string[]): string[] {
+  if (argv[2] !== "--") return argv;
+  return [argv[0], argv[1], ...argv.slice(3)];
+}
 
 function initCase(cwd: string, caseId: string): void {
   const dir = caseDir(cwd, caseId);
@@ -301,12 +324,10 @@ function initCase(cwd: string, caseId: string): void {
   const createdAt = now();
   writeYamlIfMissing(path.join(dir, "case.yaml"), {
     case_id: caseId,
-    current_ticket: caseId === "pipeline3" ? "OB-1829" : "UNKNOWN",
+    current_ticket: "UNKNOWN",
     created_at: createdAt,
     owner: "unknown",
-    description: caseId === "pipeline3"
-      ? "Long-running pipeline3 report-quality governance case."
-      : "Long-running agent-work governance case.",
+    description: "Long-running agent-work governance case.",
   });
   writeYamlIfMissing(path.join(dir, "decisions.yaml"), {
     decisions: defaultDecisions(),
@@ -574,6 +595,84 @@ function printStatus(state: GeneratedState): void {
   console.log("");
 }
 
+function auditCaseArtifacts(cwd: string, caseId: string, state: GeneratedState): JsonRecord {
+  const items: JsonRecord[] = [
+    artifactItem(cwd, caseId, "case.yaml", "source", "gov init", ["generate-state", "status", "context-pack", "sync-linear"], "case metadata and allowed scope"),
+    artifactItem(cwd, caseId, "decisions.yaml", "source", "gov init/user edits", ["generate-state", "context-pack"], "active decision labels"),
+    artifactItem(cwd, caseId, "invariants.yaml", "source", "gov init/user edits", ["generate-state", "check", "context-pack"], "do-not-do rules and active invariants"),
+    artifactItem(cwd, caseId, "gates.yaml", "source", "gov init/user edits", ["generate-state", "check", "finalize-run", "close-gate"], "human and machine gate policy"),
+    artifactItem(cwd, caseId, "events.jsonl", "append-only source", "gov record-event/check/finalize-run/close-gate", ["generate-state", "check", "context-pack", "sync-linear"], "events, blockers, gate closures, evidence refs"),
+    artifactItem(cwd, caseId, "state.generated.json", "projection", "gov generate-state/ensureFreshState", ["status", "check", "context-pack", "sync-linear", "artifact-audit"], "current generated posture"),
+    artifactItem(cwd, caseId, "context_pack.generated.md", "projection", "gov generate-state", ["context-pack", "human/agent handoff"], "case context surface"),
+    artifactItem(cwd, caseId, "linear_packet.generated.md", "projection", "gov generate-state/sync-linear", ["sync-linear", "human Linear copy/paste"], "Linear evidence packet"),
+  ];
+  const runItems = auditRunArtifacts(cwd, caseId);
+  const missing = [...items, ...runItems].filter((item) => item["status"] === "missing").length;
+  const latestHash = latestArtifactHash(state);
+  return {
+    case_id: caseId,
+    generated_at: now(),
+    status: missing === 0 ? "ok" : "partial",
+    latest_run: state.latest_run?.["run_id"] ?? null,
+    latest_artifact_hash: latestHash || null,
+    latest_review_result: state.latest_review_result ?? null,
+    artifact_count: items.length + runItems.length,
+    missing_count: missing,
+    items,
+    runs: runItems,
+  };
+}
+
+function auditRunArtifacts(cwd: string, caseId: string): JsonRecord[] {
+  const runsDir = casePath(cwd, caseId, "runs");
+  if (!fs.existsSync(runsDir)) return [];
+  const runDirs = fs.readdirSync(runsDir, { withFileTypes: true }).filter((entry) => entry.isDirectory());
+  return runDirs.flatMap((entry) => {
+    const prefix = path.join("runs", entry.name);
+    return [
+      artifactItem(cwd, caseId, path.join(prefix, "manifest.json"), "run source", "gov record-run/finalize-run", ["generate-state", "check", "finalize-run", "sync-linear"], "run registration and latest artifact hash"),
+      artifactItem(cwd, caseId, path.join(prefix, "artifacts.json"), "run source", "gov record-run", ["generate-state", "check", "sync-linear", "artifact-audit"], "artifact metadata sidecar"),
+      artifactItem(cwd, caseId, path.join(prefix, "validator_results.json"), "run source", "gov record-run", ["generate-state", "sync-linear", "artifact-audit"], "validator sidecar evidence"),
+      artifactItem(cwd, caseId, path.join(prefix, "review_packet.json"), "run source", "gov record-run", ["generate-state", "check", "sync-linear", "artifact-audit"], "review packet sidecar evidence"),
+      artifactItem(cwd, caseId, path.join(prefix, "stage_ledger.jsonl"), "append-only source", "gov record-stage", ["trace", "finalize-run", "generate-state", "machine gates"], "stage lineage and coverage"),
+      artifactItem(cwd, caseId, path.join(prefix, "finalize_result.json"), "diagnostic projection", "gov finalize-run", ["artifact-audit", "human review"], "last finalize decision", false),
+    ];
+  });
+}
+
+function artifactItem(cwd: string, caseId: string, relativePath: string, role: string, producedBy: string, consumedBy: string[], detail: string, required = true): JsonRecord {
+  const fullPath = casePath(cwd, caseId, relativePath);
+  const exists = fs.existsSync(fullPath);
+  return {
+    path: path.join(".governance", "cases", caseId, relativePath),
+    role,
+    produced_by: producedBy,
+    consumed_by: consumedBy,
+    exists,
+    required,
+    status: exists ? "wired" : required ? "missing" : "not_created_yet",
+    detail,
+  };
+}
+
+function printArtifactAudit(audit: JsonRecord): void {
+  console.log(chalk.bold.cyan("\nGovRuntime Artifact Audit\n"));
+  console.log(`Case: ${chalk.cyan(String(audit["case_id"]))}`);
+  console.log(`Status: ${audit["status"]}`);
+  console.log(`Latest run: ${audit["latest_run"] ?? "not_enough_evidence"}`);
+  console.log(`Latest artifact hash: ${audit["latest_artifact_hash"] ?? "not_enough_evidence"}`);
+  console.log("");
+  for (const item of [...asArray(audit["items"]), ...asArray(audit["runs"])]) {
+    const status = String(item["status"] ?? "unknown");
+    const mark = status === "wired" ? chalk.green(status) : status === "missing" ? chalk.yellow(status) : chalk.gray(status);
+    console.log(`${mark} ${item["path"]}`);
+    console.log(`  role: ${item["role"]}`);
+    console.log(`  produced by: ${item["produced_by"]}`);
+    console.log(`  consumed by: ${asStringArray(item["consumed_by"]).join(", ") || "none"}`);
+  }
+  console.log("");
+}
+
 function defaultDecisions(): JsonRecord[] {
   return [
     { id: "linear-proof-ledger", text: "Linear is not where the agent asks permission. Linear is where the agent records proof." },
@@ -616,7 +715,23 @@ function sourceFiles(cwd: string, caseId: string): string[] {
     casePath(cwd, caseId, "invariants.yaml"),
     casePath(cwd, caseId, "gates.yaml"),
     casePath(cwd, caseId, "events.jsonl"),
+    ...runSourceFiles(cwd, caseId),
   ];
+}
+
+function runSourceFiles(cwd: string, caseId: string): string[] {
+  const runsDir = casePath(cwd, caseId, "runs");
+  if (!fs.existsSync(runsDir)) return [];
+  return fs.readdirSync(runsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) => [
+      path.join(runsDir, entry.name, "manifest.json"),
+      path.join(runsDir, entry.name, "artifacts.json"),
+      path.join(runsDir, entry.name, "validator_results.json"),
+      path.join(runsDir, entry.name, "review_packet.json"),
+      path.join(runsDir, entry.name, "stage_ledger.jsonl"),
+      path.join(runsDir, entry.name, "finalize_result.json"),
+    ]);
 }
 
 function appendEvent(cwd: string, caseId: string, type: string, message: string, evidenceRefs: string[], actor: string): GovEvent {
@@ -638,15 +753,52 @@ function findLatestRun(cwd: string, caseId: string): JsonRecord | null {
   if (!fs.existsSync(runsDir)) return null;
   const manifests = fs.readdirSync(runsDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
-    .map((entry) => path.join(runsDir, entry.name, "manifest.json"))
-    .filter((file) => fs.existsSync(file))
-    .map((file) => readJsonFile(file) as JsonRecord)
+    .map((entry) => readRunRecord(path.join(runsDir, entry.name), entry.name))
+    .filter(isRecord)
     .sort((a, b) => String(b["registered_at"] ?? b["created_at"] ?? "").localeCompare(String(a["registered_at"] ?? a["created_at"] ?? "")));
   return manifests[0] ?? null;
 }
 
+function readRunRecord(runDir: string, runId: string): JsonRecord | null {
+  const manifestPath = path.join(runDir, "manifest.json");
+  if (!fs.existsSync(manifestPath)) return null;
+  const manifest = readJsonFile(manifestPath) as JsonRecord;
+  const artifacts = readOptionalJson(path.join(runDir, "artifacts.json"));
+  const validatorResults = readOptionalJson(path.join(runDir, "validator_results.json"));
+  const reviewPacket = readOptionalJson(path.join(runDir, "review_packet.json"));
+  const finalizeResult = readOptionalJson(path.join(runDir, "finalize_result.json"));
+  const stageLedgerPath = path.join(runDir, "stage_ledger.jsonl");
+  const stageRows = readJsonl(stageLedgerPath);
+  const latestArtifact = latestArtifactFromRunParts(manifest, artifacts, finalizeResult);
+  return {
+    ...manifest,
+    run_id: String(manifest["run_id"] ?? runId),
+    run_dir: path.basename(runDir),
+    artifacts,
+    validator_results: validatorResults,
+    review_packet: reviewPacket,
+    finalize_result: finalizeResult,
+    stage_count: stageRows.length,
+    latest_artifact: latestArtifact,
+  };
+}
+
+function latestArtifactFromRunParts(manifest: JsonRecord, artifacts: JsonRecord | null, finalizeResult: JsonRecord | null): JsonRecord | null {
+  if (isRecord(manifest["latest_artifact"])) return manifest["latest_artifact"];
+  if (isRecord(manifest["artifact"])) return manifest["artifact"];
+  if (isRecord(artifacts?.["latest_artifact"])) return artifacts["latest_artifact"] as JsonRecord;
+  if (isRecord(artifacts?.["artifact"])) return artifacts["artifact"] as JsonRecord;
+  const hash = stringValue(manifest["artifact_hash"]) ||
+    stringValue(manifest["latest_artifact_hash"]) ||
+    stringValue(artifacts?.["artifact_hash"]) ||
+    stringValue(artifacts?.["hash"]) ||
+    stringValue(finalizeResult?.["artifact_hash"]);
+  return hash ? { hash, source: "run_files" } : null;
+}
+
 function findLatestReview(latestRun: JsonRecord | null, events: GovEvent[]): JsonRecord | null {
   if (latestRun?.["latest_review_result"] && typeof latestRun["latest_review_result"] === "object") return latestRun["latest_review_result"] as JsonRecord;
+  if (latestRun?.["review_packet"] && typeof latestRun["review_packet"] === "object") return latestRun["review_packet"] as JsonRecord;
   const review = [...events].reverse().find((event) => event.type.includes("review"));
   return review ? { event_id: review.event_id, message: review.message, evidence_refs: review.evidence_refs } : null;
 }
@@ -657,6 +809,14 @@ function buildEvidenceIndex(events: GovEvent[], latestRun: JsonRecord | null): J
   );
   const runHash = latestRun ? latestArtifactHashFromRun(latestRun) : "";
   if (runHash) eventEvidence.push({ type: "latest_artifact", ref: runHash, level: "L2" });
+  if (latestRun?.["review_packet"] && isRecord(latestRun["review_packet"])) {
+    const reviewHash = stringValue(latestRun["review_packet"]["artifact_hash"]);
+    if (reviewHash) eventEvidence.push({ type: "review_packet", ref: reviewHash, level: "L4" });
+  }
+  if (latestRun?.["validator_results"] && isRecord(latestRun["validator_results"])) {
+    const validatorHash = stringValue(latestRun["validator_results"]["artifact_hash"]);
+    if (validatorHash) eventEvidence.push({ type: "validator_results", ref: validatorHash, level: "L3" });
+  }
   return eventEvidence;
 }
 
@@ -1038,6 +1198,12 @@ function writeYamlIfMissing(filePath: string, data: unknown): void {
 
 function readJsonFile(filePath: string): unknown {
   return JSON.parse(fs.readFileSync(filePath, "utf8"));
+}
+
+function readOptionalJson(filePath: string): JsonRecord | null {
+  if (!fs.existsSync(filePath)) return null;
+  const data = readJsonFile(filePath);
+  return isRecord(data) ? data : {};
 }
 
 function writeJson(filePath: string, data: unknown): void {

@@ -2,6 +2,25 @@
 
 All notable changes to GovRuntime are documented here.
 
+## [0.1.4-alpha] - 2026-06-24
+
+### Fixed
+
+- Fixed `gov` and `govctl` script execution when a package runner forwards a leading `--` argument.
+- Fixed package-level tests so fresh checkouts build the required `dist/` output before tests import it.
+- Fixed run sidecar usage so artifact, validator, and review packet files are folded back into generated case state.
+- Fixed pre-alpha JSON `.governance` loading so older Pipeline3 worktrees recover active case, ticket, and branch posture.
+
+### Changed
+
+- Updated package metadata to version `0.1.4-alpha`.
+- Removed the old login-bugfix example fixture and demo guide from the public tree.
+- Replaced specific historical case and profile defaults with generic release-readiness fixture values.
+- Updated README and release documentation with the current executable command shape.
+- Added `gov artifact-audit` to inspect case/run artifacts, producers, and consumer commands.
+- Added `govctl status --debug-state`, `govctl doctor check --json`, `govctl doctor fix --plan --json`, and `govctl audit repair --plan` for read-only diagnosis and repair planning.
+- Added cross-repo impact notes for existing FGA and Pipeline3 governance state.
+
 ## [0.1.2-alpha] - 2026-05-26
 
 ### Added
